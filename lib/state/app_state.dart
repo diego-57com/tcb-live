@@ -196,16 +196,18 @@ class AppState extends ChangeNotifier {
     _carrisPatterns.clear();
     _carrisShapes.clear();
 
+    // Os mapas tem de ser mutaveis: ensureCarrisPatternsInFeed adiciona
+    // trips, stop_times e shapes quando o utilizador abre uma carreira.
     return GtfsFeed(
       stops: {for (final s in stopsList) s.id: s},
       routes: {for (final r in routesList) r.id: r},
-      trips: const {},
-      stopTimesByStop: const {},
-      stopTimesByTrip: const {},
-      tripsByStop: const {},
-      calendar: const {},
-      calendarDates: const {},
-      shapes: const {},
+      trips: <String, Trip>{},
+      stopTimesByStop: <String, List<StopTime>>{},
+      stopTimesByTrip: <String, List<StopTime>>{},
+      tripsByStop: <String, Set<String>>{},
+      calendar: <String, ServiceCalendar>{},
+      calendarDates: <String, List<CalendarDateException>>{},
+      shapes: <String, List<LatLng>>{},
     );
   }
 
