@@ -30,6 +30,7 @@ class RouteDetailScreen extends StatefulWidget {
 class _RouteDetailScreenState extends State<RouteDetailScreen> {
   Trip? _selected;
   bool _seeded = false;
+  bool _patternsLoaded = false;
   int? _selectedDirection; // null = todos os sentidos
   DateTime _now = DateTime.now();
   Timer? _ticker;
@@ -78,6 +79,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       );
     }
 
+    // Na Carris, os padrões (variantes) vêm da API e são carregados sob procura.
+    if (app.network == TransitNetwork.carris && !_patternsLoaded) {
+      _patternsLoaded = true;
+      app.ensureCarrisPatternsInFeed(number);
+    }
+
     final routes = feed.routesForShortName(number);
     final rep = routes.isNotEmpty ? routes.first : null;
     final allTrips = feed.tripsForShortName(number);
@@ -111,6 +118,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
     // Filtrar autocarros pela carreira e pelo sentido selecionado.
     final liveVehicles = app.vehiclesForRouteNumber(number).where((v) {
+      // A API da Carris expõe direction_id diretamente nos veículos.
+      if (_selectedDirection != null && v.directionId != null) {
+        return v.directionId == _selectedDirection;
+      }
       final h = (v.headsign ?? '').trim().toLowerCase();
       if (h.isEmpty) return true; // sem headsign → mostrar
       return directionHeadsigns.contains(h);
