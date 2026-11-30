@@ -20,6 +20,14 @@ class SettingsStore {
   static const _kRefreshSeconds = 'refresh_seconds';
   static const _kLocationTracking = 'location_tracking';
   static const _kActiveNetwork = 'active_network';
+  static const _kThemeMode = 'theme_mode';
+  static const _kShowStopsTcb = 'show_stops_tcb';
+  static const _kShowStopsCarris = 'show_stops_carris';
+  static const _kShowVehiclesTcb = 'show_vehicles_tcb';
+  static const _kShowVehiclesCarris = 'show_vehicles_carris';
+  static const _kMaxMapStops = 'max_map_stops';
+  static const _kAutoCenter = 'auto_center';
+  static const _kShowAlerts = 'show_alerts';
 
   static Future<SettingsStore> load() async {
     return SettingsStore._(await SharedPreferences.getInstance());
@@ -83,4 +91,31 @@ class SettingsStore {
   int get refreshSeconds => _prefs.getInt(_kRefreshSeconds) ?? 10;
   Future<void> setRefreshSeconds(int v) =>
       _prefs.setInt(_kRefreshSeconds, v);
+
+  /// 'system', 'light' ou 'dark'.
+  String get themeMode => _prefs.getString(_kThemeMode) ?? 'system';
+  Future<void> setThemeMode(String v) => _prefs.setString(_kThemeMode, v);
+
+  bool get showStopsTcb => _prefs.getBool(_kShowStopsTcb) ?? true;
+  Future<void> setShowStopsTcb(bool v) => _prefs.setBool(_kShowStopsTcb, v);
+
+  bool get showStopsCarris => _prefs.getBool(_kShowStopsCarris) ?? false;
+  Future<void> setShowStopsCarris(bool v) => _prefs.setBool(_kShowStopsCarris, v);
+
+  bool get showVehiclesTcb => _prefs.getBool(_kShowVehiclesTcb) ?? true;
+  Future<void> setShowVehiclesTcb(bool v) =>
+      _prefs.setBool(_kShowVehiclesTcb, v);
+
+  bool get showVehiclesCarris => _prefs.getBool(_kShowVehiclesCarris) ?? true;
+  Future<void> setShowVehiclesCarris(bool v) =>
+      _prefs.setBool(_kShowVehiclesCarris, v);
+
+  int get maxMapStops => _prefs.getInt(_kMaxMapStops) ?? 800;
+  Future<void> setMaxMapStops(int v) => _prefs.setInt(_kMaxMapStops, v);
+
+  bool get autoCenter => _prefs.getBool(_kAutoCenter) ?? false;
+  Future<void> setAutoCenter(bool v) => _prefs.setBool(_kAutoCenter, v);
+
+  bool get showAlerts => _prefs.getBool(_kShowAlerts) ?? true;
+  Future<void> setShowAlerts(bool v) => _prefs.setBool(_kShowAlerts, v);
 }
