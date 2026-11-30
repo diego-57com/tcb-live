@@ -91,15 +91,16 @@ class BusMarkerWidget extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Seta que aponta no sentido do movimento.
-        Transform.rotate(
-          angle: angle,
-          child: Icon(
-            Icons.navigation,
-            size: 16,
-            color: color,
+        // Seta apenas quando há rumo conhecido (evita setas falsas a norte).
+        if (bearing != null)
+          Transform.rotate(
+            angle: angle,
+            child: Icon(
+              Icons.navigation,
+              size: 16,
+              color: color,
+            ),
           ),
-        ),
         Container(
           width: size,
           height: size,
