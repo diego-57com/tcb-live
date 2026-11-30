@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app.dart';
 import '../state/app_state.dart';
 
 /// Definições: configuração do tempo real (feita pelo utilizador) e dados.
@@ -89,6 +90,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'nas paragens e nas carreiras. Podes ocultar cada camada '
                     'nos botões do mapa.',
                     style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          _sectionTitle(context, 'Aparência'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Tema',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final entry in {
+                        ThemeMode.system: 'Sistema',
+                        ThemeMode.light: 'Claro',
+                        ThemeMode.dark: 'Escuro',
+                      }.entries)
+                        ChoiceChip(
+                          avatar: Icon(
+                            entry.key == ThemeMode.system
+                                ? Icons.brightness_auto
+                                : entry.key == ThemeMode.light
+                                    ? Icons.light_mode
+                                    : Icons.dark_mode,
+                            size: 16,
+                          ),
+                          label: Text(entry.value),
+                          selected: app.themeMode == entry.key,
+                          onSelected: (_) => app.setThemeMode(entry.key),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          _sectionTitle(context, 'Mapa'),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.my_location),
+                  title: const Text('Centrar na minha localização'),
+                  subtitle: const Text(
+                    'Segue a posição do dispositivo ao abrir o mapa.',
+                  ),
+                  value: app.autoCenter,
+                  onChanged: (v) => app.setMapLayer(centerOnLocation: v),
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.campaign_outlined),
+                  title: const Text('Mostrar avisos de serviço'),
+                  subtitle: const Text(
+                    'Descarrega os avisos da Carris ao arrancar.',
+                  ),
+                  value: app.showAlerts,
+                  onChanged: (v) => app.setMapLayer(alertsVisible: v),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.signpost_outlined),
+                  title: const Text('Paragens no mapa'),
+                  subtitle: Text(
+                    'Máximo ${app.maxMapStops} paragens da Carris desenhadas.',
+                  ),
+                  trailing: SizedBox(
+                    width: 110,
+                    child: Wrap(
+                      spacing: 2,
+                      children: [
+                        for (final v in const [200, 800, 2000])
+                          ChoiceChip(
+                            label: Text('$v', style: const TextStyle(fontSize: 11)),
+                            selected: app.maxMapStops == v,
+                            onSelected: (_) => app.setMapLayer(maxStops: v),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -242,7 +330,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'TCB Live · v1.6.1',
+              'TCB Live · $kAppVersion',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.outline,
                   ),
