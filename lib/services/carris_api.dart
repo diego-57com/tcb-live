@@ -68,7 +68,11 @@ class CarrisApi {
 
   /// Um padrão (variante) com percurso, horários e shape.
   Future<CarrisPattern> fetchPattern(String id) async {
-    final m = await _get('/patterns/${Uri.encodeComponent(id)}') as Map;
+    // A API devolve um array com um unico elemento, nao um objeto simples.
+    final decoded = await _get('/patterns/${Uri.encodeComponent(id)}');
+    final m = decoded is List
+        ? (decoded.isNotEmpty ? decoded.first as Map : const <dynamic, dynamic>{})
+        : decoded as Map;
     final path = <CarrisPathStop>[];
     final rawPath = (m['path'] as List?) ?? const [];
 
