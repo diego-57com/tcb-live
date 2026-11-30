@@ -17,7 +17,9 @@ class JsonVehiclesSource implements RealtimeSource {
 
   @override
   Future<List<LiveVehicle>> fetch() async {
-    final resp = await http.get(Uri.parse(config.url));
+    final resp = await http
+        .get(Uri.parse(config.url))
+        .timeout(const Duration(seconds: 15));
     if (resp.statusCode != 200) {
       throw Exception('Realtime HTTP ${resp.statusCode}');
     }
