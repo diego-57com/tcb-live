@@ -110,6 +110,7 @@ class AppState extends ChangeNotifier {
   LatLng? currentLocation;
 
   Timer? _pollTimer;
+  bool _disposed = false;
   bool locationTracking = false;
 
   Set<String> get favorites => _favorites;
@@ -270,13 +271,11 @@ class AppState extends ChangeNotifier {
 
   void startRealtimePolling() {
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(Duration(seconds: refreshSeconds), (_) {
-      refreshVehiclesFor(TransitNetwork.tcb);
-      refreshVehiclesFor(TransitNetwork.carris);
-    });
-    // Primeira atualização imediata.
-    refreshVehiclesFor(TransitNetwork.tcb);
-    refreshVehiclesFor(TransitNetwork.carris);
+    _pollTimer = Timer.periodic(
+      Duration(seconds: refreshSeconds),
+      (_) => _refreshAllVehicles(),
+    );
+    _refreshAllVehicles();
   }
 
   void stopRealtimePolling() {
@@ -284,14 +283,23 @@ class AppState extends ChangeNotifier {
     _pollTimer = null;
   }
 
-  Future<void> refreshVehiclesFor(TransitNetwork n) async {
+  /// Atualiza as duas redes e notifica uma única vez por ciclo.
+  /// Notificar a cada rede/a cada fase causava reconstruções em cascata.
+  Future<void> _refreshAllVehicles() async {
+    await Future.wait([
+      _fetchVehiclesFor(TransitNetwork.tcb),
+      _fetchVehiclesFor(TransitNetwork.carris),
+    ]);
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _fetchVehiclesFor(TransitNetwork n) async {
     final state = stateFor(n);
     if (state.vehiclesLoading) return;
     if (n == TransitNetwork.tcb && (!realtimeEnabled || realtimeUrl.isEmpty)) {
       return;
     }
     state.vehiclesLoading = true;
-    notifyListeners();
     try {
       if (n == TransitNetwork.carris) {
         state.vehicles = await _carris.fetchVehicles();
@@ -312,16 +320,15 @@ class AppState extends ChangeNotifier {
       state.realtimeError = 'Tempo real indisponível: $e';
     } finally {
       state.vehiclesLoading = false;
-      notifyListeners();
     }
   }
 
-  Future<void> refreshVehicles() async {
-    await Future.wait([
-      refreshVehiclesFor(TransitNetwork.tcb),
-      refreshVehiclesFor(TransitNetwork.carris),
-    ]);
+  Future<void> refreshVehiclesFor(TransitNetwork n) async {
+    await _fetchVehiclesFor(n);
+    if (!_disposed) notifyListeners();
   }
+
+  Future<void> refreshVehicles() => _refreshAllVehicles();
 
   /// Veículos de uma rede cujo número de carreira corresponde a [number].
   List<LiveVehicle> vehiclesForRouteNumber(TransitNetwork n, String number) {
@@ -485,6 +492,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _pollTimer?.cancel();
     stopLocationTracking();
     super.dispose();
