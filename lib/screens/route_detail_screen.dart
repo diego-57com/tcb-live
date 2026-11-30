@@ -240,7 +240,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 else ...[
                   _RouteMap(
                     feed: feed,
-                    trip: selected!,
+                    trip: selected,
                     vehicles: liveVehicles,
                     routeColor: rep?.colorValue,
                   ),
@@ -248,7 +248,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   Text('Paragens',
                       style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 4),
-                  ..._stopRows(feed, selected!, liveVehicles),
+                  ..._stopRows(feed, selected, liveVehicles),
                 ],
               ],
             ),
