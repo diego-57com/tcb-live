@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -35,8 +36,12 @@ class GtfsRepository {
       // Sem path_provider (ex.: Flutter Web) ou falha de cache: descarregar diretamente.
       bytes ??= await _download();
     }
-    return GtfsParser.parse(bytes!);
+    // O parsing de ~63 000 stop_times corre num isolate separado para nao
+    // bloquear a UI durante o arranque.
+    return compute(_parseInBackground, bytes);
   }
+
+  static GtfsFeed _parseInBackground(List<int> bytes) => GtfsParser.parse(bytes);
 
   Future<List<int>?> _readCacheIfFresh(File file) async {
     try {
