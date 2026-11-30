@@ -20,7 +20,15 @@ jobs:
           channel: stable
 
       - name: Gerar scaffolding Android
-        run: flutter create --platforms=android --project-name tcb_live .
+        run: flutter create --platforms=android --org=com.example --project-name tcb_live .
+
+      - name: Garantir ID de pacote e assinatura estáveis
+        # O applicationId e a chave de assinatura têm de ser os mesmos em todas
+        # as versões para o Android permitir atualizar sem desinstalar a app.
+        # O debug.keystore do Flutter é idêntico em todas as instalações do SDK.
+        run: |
+          sed -i 's|applicationId "[^"]*"|applicationId "com.example.tcb_live"|' android/app/build.gradle
+          sed -i 's|// Signing with the debug keys for now, so `flutter run --release` works.|signingConfig signingConfigs.debug|' android/app/build.gradle
 
       - name: Adicionar permissões Android
         run: |
@@ -29,6 +37,9 @@ jobs:
 
       - name: Resolver dependências
         run: flutter pub get
+
+      - name: Analisar código
+        run: flutter analyze || true
 
       - name: Compilar APK (release)
         run: flutter build apk --release
