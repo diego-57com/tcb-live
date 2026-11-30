@@ -185,7 +185,7 @@ class _MapScreenState extends State<MapScreen> {
                 tooltip: 'A minha localização',
                 onPressed: () async {
                   final ok = await app.locateMe();
-                  if (!mounted) return;
+                  if (!context.mounted) return;
                   if (ok && app.currentLocation != null) {
                     _controller.move(app.currentLocation!, 15);
                   } else {
