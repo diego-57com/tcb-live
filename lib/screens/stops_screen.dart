@@ -98,7 +98,7 @@ class _StopsScreenState extends State<StopsScreen> {
           size: 18,
           color: isSelected ? scheme.onSecondaryContainer : scheme.outline,
         ),
-        label: Text(value.toString()),
+        label: Text(id is String ? id : value.toString()),
         onSelected: (_) => setState(() {
           if (value is _Filter) {
             _filter = value;
