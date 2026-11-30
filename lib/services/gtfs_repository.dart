@@ -17,20 +17,25 @@ class GtfsRepository {
   final Duration maxAge;
 
   Future<GtfsFeed> load() async {
-    final dir = await getApplicationSupportDirectory();
-    final file = File('${dir.path}${Platform.pathSeparator}tcb_gtfs.zip');
-
-    var bytes = await _readCacheIfFresh(file);
-    if (bytes == null) {
-      bytes = await _download();
-      try {
-        await file.parent.create(recursive: true);
-        await file.writeAsBytes(bytes, flush: true);
-      } catch (_) {
-        // Cache é opcional; continuamos em memória.
+    List<int>? bytes;
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final file = File('${dir.path}${Platform.pathSeparator}tcb_gtfs.zip');
+      bytes = await _readCacheIfFresh(file);
+      if (bytes == null) {
+        bytes = await _download();
+        try {
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(bytes, flush: true);
+        } catch (_) {
+          // Cache é opcional; continuamos em memória.
+        }
       }
+    } catch (_) {
+      // Sem path_provider (ex.: Flutter Web) ou falha de cache: descarregar diretamente.
+      bytes ??= await _download();
     }
-    return GtfsParser.parse(bytes);
+    return GtfsParser.parse(bytes!);
   }
 
   Future<List<int>?> _readCacheIfFresh(File file) async {
