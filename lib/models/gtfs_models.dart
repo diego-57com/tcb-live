@@ -73,7 +73,12 @@ class GtfsRoute {
       0xFF283593,
       0xFFAD1457,
     ];
-    return palette[id.hashCode.abs() % palette.length];
+    // Hash determinístico (hashCode de String não é estável entre execuções).
+    var hash = 0;
+    for (final c in id.codeUnits) {
+      hash = (hash * 37 + c) & 0x7fffffff;
+    }
+    return palette[hash % palette.length];
   }
 }
 
