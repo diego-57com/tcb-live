@@ -37,6 +37,11 @@ jobs:
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/> <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/> <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/> <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's|android:label="tcb_live"|android:label="TCB Live"|' android/app/src/main/AndroidManifest.xml
 
+      - name: Remover teste padrão gerado
+        # O widget_test.dart do flutter create referencia MyApp/material_ui
+        # e não compila neste projeto.
+        run: rm -f test/widget_test.dart
+
       - name: Resolver dependências
         run: flutter pub get
 
