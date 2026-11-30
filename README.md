@@ -1,8 +1,8 @@
 # TCB Live
 
-An Android app for the **TCB — Transportes Coletivos do Barreiro** bus network: stops, routes, timetables, next-departure boards, and a live map of vehicles on OpenStreetMap.
+An Android app for the **TCB — Transportes Coletivos do Barreiro** and **Carris Metropolitana** (Lisbon metropolitan area) bus networks: stops, routes, timetables, next-departure boards, and a live map of vehicles on OpenStreetMap.
 
-> Independent project, not affiliated with TCB.
+> Independent project, not affiliated with TCB or Carris Metropolitana.
 
 ## Features
 
@@ -12,16 +12,22 @@ An Android app for the **TCB — Transportes Coletivos do Barreiro** bus network
 - Routes: one entry per line, with variant selection and the route drawn on the map.
 - Live vehicles on each route map, and per-stop filtering of running vehicles.
 - Tap a bus to highlight its route (all variants) and the path it follows.
-- User location shown as a blue dot.
+- User location shown as a blue dot, with optional continuous tracking.
+- Direction selector on a route: show only the buses going the way you want.
 - Configurable refresh interval and a configurable JSON realtime source.
+- **Two networks**: switch between TCB (Barreiro) and Carris Metropolitana in Settings.
 
 ## Data and licensing
 
 - Static GTFS (stops, routes, timetables, shapes): TCB, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   Official URL: `https://backend.tcbarreiro.pt/download-gtfs` — the app downloads and caches it.
 - Map tiles: © OpenStreetMap contributors.
-- Live positions: not part of the open dataset. The app exposes a configurable JSON source that the
-  user can point at any compatible endpoint; no third-party endpoint is bundled or published.
+- Carris Metropolitana data is read from the [public Carris Metropolitana API](https://github.com/carrismetropolitana/api)
+  (`https://api.carrismetropolitana.pt/v2`). The official GTFS is ~1 GB (`stop_times.txt` alone is
+  955 MB), so the app uses the lightweight JSON endpoints instead.
+- Live positions for TCB are not part of the open dataset. The app exposes a configurable JSON source
+  that the user can point at any compatible endpoint; no third-party endpoint is bundled or published.
+  Carris live positions come directly from its public `/vehicles` endpoint.
 
 ## Project structure
 
@@ -32,15 +38,17 @@ lib/
   theme/app_theme.dart      # design system (light/dark)
   models/
     gtfs_models.dart        # Stop, Route, Trip, StopTime, ServiceCalendar, GtfsFeed
-    vehicle.dart            # LiveVehicle
+    carris_models.dart      # CarrisPattern, CarrisPathStop, CarrisArrival
+    vehicle.dart            # LiveVehicle (+ directionId)
   services/
     csv.dart                # RFC 4180 CSV parser
     gtfs_parser.dart        # GTFS ZIP -> GtfsFeed
-    gtfs_repository.dart    # download + cache
+    gtfs_repository.dart    # download + cache (TCB)
+    carris_api.dart         # Carris Metropolitana JSON API client
     departure_engine.dart   # next departures
     realtime_source.dart    # JSON realtime source
     location_service.dart   # GPS + distances
-    settings_store.dart     # persisted preferences
+    settings_store.dart     # persisted preferences (incl. active network)
   state/app_state.dart      # global state (provider)
   screens/                  # map, stops, routes, details, settings
   widgets/                  # markers, badges, tiles, empty states
@@ -54,6 +62,13 @@ lib/
 - `JsonVehiclesSource` maps an arbitrary JSON payload into `LiveVehicle` objects. The array path and
   the field paths are configurable at runtime; defaults target a generic flat schema.
 - State is centralised in `AppState` (ChangeNotifier) and consumed through `provider`.
+- `AppState.setNetwork()` switches between the two networks, reloads the static data and restarts
+  the realtime poller. For TCB it downloads the GTFS ZIP; for Carris it reads `/stops` and `/routes`.
+- Carris patterns, shapes and arrivals are fetched on demand (`/patterns/:id`, `/shapes/:id`,
+  `/arrivals/by_stop/:id`) and cached in memory. The pattern is converted into `Trip`/`StopTime`
+  objects so the existing route screen works for both networks.
+- `LiveVehicle.directionId` (from the Carris `direction_id` field) powers the direction filter;
+  the TCB fallback matches the trip headsign.
 
 ## Building
 
@@ -82,9 +97,12 @@ flutter run
 
 ## Realtime configuration
 
-The Settings screen lets the user enter the endpoint URL, the array path, and the field paths
+For TCB, the Settings screen lets the user enter the endpoint URL, the array path, and the field paths
 (latitude, longitude, bearing, headsign, colour). Values are stored on the device only. Nothing is
 committed to the repository.
+
+For Carris Metropolitana no configuration is needed: switching to that network automatically uses
+`https://api.carrismetropolitana.pt/v2/vehicles` with the matching field mapping.
 
 ## Troubleshooting
 
