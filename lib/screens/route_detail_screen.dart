@@ -17,10 +17,12 @@ class RouteDetailScreen extends StatefulWidget {
   const RouteDetailScreen({
     super.key,
     required this.shortName,
+    required this.network,
     this.initialHeadsign,
   });
 
   final String shortName;
+  final TransitNetwork network;
   final String? initialHeadsign;
 
   @override
@@ -69,18 +71,29 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final feed = app.feed;
+    final feed = app.feedFor(widget.network);
     final number = widget.shortName;
 
     if (feed == null) {
       return Scaffold(
-        appBar: AppBar(title: Text('Carreira $number')),
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Carreira $number'),
+              Text(
+                widget.network.label,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     // Na Carris, os padrões (variantes) vêm da API e são carregados sob procura.
-    if (app.network == TransitNetwork.carris && !_patternsLoaded) {
+    if (widget.network == TransitNetwork.carris && !_patternsLoaded) {
       _patternsLoaded = true;
       app.ensureCarrisPatternsInFeed(number);
     }
@@ -117,7 +130,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         .toSet();
 
     // Filtrar autocarros pela carreira e pelo sentido selecionado.
-    final liveVehicles = app.vehiclesForRouteNumber(number).where((v) {
+    final liveVehicles = app.vehiclesForRouteNumber(widget.network, number).where((v) {
       // A API da Carris expõe direction_id diretamente nos veículos.
       if (_selectedDirection != null && v.directionId != null) {
         return v.directionId == _selectedDirection;
@@ -128,7 +141,18 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text('Carreira $number')),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Carreira $number'),
+            Text(
+              widget.network.label,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
       body: trips.isEmpty
           ? const EmptyState(
               icon: Icons.route,
@@ -229,26 +253,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               ],
             ),
     );
-  }
-
-  /// Filtra os veículos pela variante (trip) selecionada.
-  /// Se a headsign da viagem coincide (total ou parcial) com a headsign de algum
-  /// veículo, apenas esses veículos são devolvidos. Se não houver match, devolve
-  /// a lista completa (para não ficar sem automóveis).
-  List<LiveVehicle> _vehiclesForVariant(
-      List<LiveVehicle> vehicles, Trip? trip) {
-    if (trip == null || trip.headsign == null || trip.headsign.trim().isEmpty) {
-      return vehicles; // Sem headsign da viagem → mostrar todos
-    }
-    final h = trip.headsign.trim().toLowerCase();
-    final matched = vehicles.where((v) {
-      final hV = (v.headsign ?? '').trim().toLowerCase();
-      if (hV.isEmpty) return false; // veículo sem headsign → excluir
-      // Match total ou parcial (contém)
-      return hV == h || hV.contains(h) || h.contains(hV);
-    }).toList();
-    // Se ninguém match, mostrar todos (fallback)
-    return matched.isEmpty ? vehicles : matched;
   }
 
   /// Devolve as previsões de passagens para as paragens da variante selecionada,
