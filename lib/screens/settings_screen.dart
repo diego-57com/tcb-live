@@ -76,50 +76,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _sectionTitle(context, 'Rede'),
+          _sectionTitle(context, 'Redes ativas'),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Escolhe a rede de transportes a mostrar na app.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.outline,
-                        ),
+            child: Column(
+              children: [
+                for (final n in TransitNetwork.values)
+                  _networkTile(context, app, n),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Text(
+                    'Ambas as redes são mostradas ao mesmo tempo no mapa, '
+                    'nas paragens e nas carreiras. Podes ocultar cada camada '
+                    'nos botões do mapa.',
+                    style: TextStyle(fontSize: 12),
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final n in TransitNetwork.values)
-                        ChoiceChip(
-                          avatar: Icon(
-                            n == TransitNetwork.tcb
-                                ? Icons.directions_bus
-                                : Icons.location_city,
-                            size: 16,
-                          ),
-                          label: Text(n.label),
-                          selected: app.network == n,
-                          onSelected: (_) => app.setNetwork(n),
-                        ),
-                    ],
-                  ),
-                  if (app.network == TransitNetwork.carris) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      'As posições em direto da Carris vêm da API pública. '
-                      'Não é preciso configurar nada.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.outline,
-                          ),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 24),
@@ -237,10 +209,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Card(
             child: ListTile(
               leading: const Icon(Icons.refresh),
-              title: const Text('Recarregar dados GTFS'),
-              subtitle:
-                  const Text('Descarrega de novo o horário/paragens da TCB.'),
-              onTap: app.loadGtfs,
+              title: const Text('Recarregar dados de ambas as redes'),
+              subtitle: const Text(
+                'Descarrega de novo o GTFS da TCB e os dados da Carris.',
+              ),
+              onTap: () async {
+                await Future.wait([
+                  app.reloadNetwork(TransitNetwork.tcb),
+                  app.reloadNetwork(TransitNetwork.carris),
+                ]);
+              },
             ),
           ),
           const SizedBox(height: 24),
@@ -264,7 +242,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'TCB Live · v1.5.0',
+              'TCB Live · v1.6.0',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.outline,
                   ),
@@ -272,6 +250,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+
+  Widget _networkTile(BuildContext context, AppState app, TransitNetwork n) {
+    final state = app.stateFor(n);
+    final stops = state.feed?.stops.length ?? 0;
+    final routes = state.feed?.routes.length ?? 0;
+    final vehicles = state.vehicles.length;
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: Color(n.colorValue).withAlpha(48),
+        child: Icon(
+          n == TransitNetwork.tcb ? Icons.directions_bus : Icons.location_city,
+          color: Color(n.colorValue),
+        ),
+      ),
+      title: Text(n.label),
+      subtitle: Text(
+        state.error != null
+            ? state.error!
+            : state.loading
+                ? 'A carregar…'
+                : '$stops paragens · $routes carreiras · $vehicles em direto',
+        maxLines: 2,
+      ),
+      trailing: IconButton(
+        icon: const Icon(Icons.refresh),
+        tooltip: 'Recarregar ${n.shortLabel}',
+        onPressed: () => app.reloadNetwork(n),
       ),
     );
   }
