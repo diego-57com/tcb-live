@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/carris_models.dart';
 import '../models/gtfs_models.dart';
+import '../models/service_alert.dart';
 import '../models/vehicle.dart';
 import '../services/carris_api.dart';
 import '../services/departure_engine.dart';
@@ -18,6 +19,27 @@ const LatLng kDefaultCenter = LatLng(38.6526, -9.0748);
 
 /// Rede de transportes suportada.
 enum TransitNetwork { tcb, carris }
+
+/// Resultado de uma pesquisa global (paragem ou carreira).
+class SearchResult {
+  const SearchResult({required this.network, this.stop, this.route});
+
+  final TransitNetwork network;
+  final Stop? stop;
+  final GtfsRoute? route;
+
+  bool get isStop => stop != null;
+
+  String get title => stop?.name ?? route?.displayName ?? '';
+
+  String get subtitle {
+    if (stop != null) {
+      final code = stop!.code ?? stop!.id;
+      return '${network.shortLabel} · Paragem $code';
+    }
+    return '${network.shortLabel} · ${route!.longName}';
+  }
+}
 
 extension TransitNetworkUi on TransitNetwork {
   String get label => this == TransitNetwork.tcb
@@ -113,6 +135,22 @@ class AppState extends ChangeNotifier {
   bool _disposed = false;
   bool locationTracking = false;
 
+  /// Preferências de aparência e mapa.
+  ThemeMode themeMode = ThemeMode.system;
+  bool showStopsTcb = true;
+  bool showStopsCarris = false;
+  bool showVehiclesTcb = true;
+  bool showVehiclesCarris = true;
+  int maxMapStops = 800;
+  bool autoCenter = false;
+  bool showAlerts = true;
+
+  /// Avisos de serviço e momento da última atualização das posições.
+  List<ServiceAlert> alerts = const [];
+  bool alertsLoading = false;
+  String? alertsError;
+  DateTime? lastVehicleUpdate;
+
   Set<String> get favorites => _favorites;
 
   static String favoriteKey(TransitNetwork n, String id) => '${n.name}:$id';
@@ -152,6 +190,14 @@ class AppState extends ChangeNotifier {
     colorField = _settings!.colorField;
     refreshSeconds = _settings!.refreshSeconds;
     locationTracking = _settings!.locationTracking;
+    themeMode = _themeModeFromString(_settings!.themeMode);
+    showStopsTcb = _settings!.showStopsTcb;
+    showStopsCarris = _settings!.showStopsCarris;
+    showVehiclesTcb = _settings!.showVehiclesTcb;
+    showVehiclesCarris = _settings!.showVehiclesCarris;
+    maxMapStops = _settings!.maxMapStops;
+    autoCenter = _settings!.autoCenter;
+    showAlerts = _settings!.showAlerts;
 
     // Ambas as redes são carregadas ao mesmo tempo.
     await Future.wait([
@@ -161,6 +207,119 @@ class AppState extends ChangeNotifier {
 
     startRealtimePolling();
     if (locationTracking) startLocationTracking();
+    if (showAlerts) loadAlerts();
+  }
+
+  static ThemeMode _themeModeFromString(String v) => switch (v) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+
+  /// Aplica e persiste o tema escolhido pelo utilizador.
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    await _settings?.setThemeMode(mode.name);
+    notifyListeners();
+  }
+
+  /// Atualiza e persiste uma camada do mapa.
+  Future<void> setMapLayer({
+    bool? tcbStops,
+    bool? carrisStops,
+    bool? tcbVehicles,
+    bool? carrisVehicles,
+    int? maxStops,
+    bool? centerOnLocation,
+    bool? alertsVisible,
+  }) async {
+    if (tcbStops != null) {
+      showStopsTcb = tcbStops;
+      await _settings?.setShowStopsTcb(tcbStops);
+    }
+    if (carrisStops != null) {
+      showStopsCarris = carrisStops;
+      await _settings?.setShowStopsCarris(carrisStops);
+    }
+    if (tcbVehicles != null) {
+      showVehiclesTcb = tcbVehicles;
+      await _settings?.setShowVehiclesTcb(tcbVehicles);
+    }
+    if (carrisVehicles != null) {
+      showVehiclesCarris = carrisVehicles;
+      await _settings?.setShowVehiclesCarris(carrisVehicles);
+    }
+    if (maxStops != null) {
+      maxMapStops = maxStops.clamp(100, 3000);
+      await _settings?.setMaxMapStops(maxMapStops);
+    }
+    if (centerOnLocation != null) {
+      autoCenter = centerOnLocation;
+      await _settings?.setAutoCenter(centerOnLocation);
+    }
+    if (alertsVisible != null) {
+      showAlerts = alertsVisible;
+      await _settings?.setShowAlerts(alertsVisible);
+      if (alertsVisible) loadAlerts();
+    }
+    notifyListeners();
+  }
+
+  /// Carrega os avisos de serviço da Carris.
+  Future<void> loadAlerts() async {
+    alertsLoading = true;
+    alertsError = null;
+    notifyListeners();
+    try {
+      final all = await _carris.fetchAlerts();
+      alerts = all.where((a) => a.isActive).toList();
+    } catch (e) {
+      alertsError = 'Não foi possível carregar os avisos: $e';
+      alerts = const [];
+    } finally {
+      alertsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Pesquisa global em paragens e carreiras das duas redes.
+  List<SearchResult> search(String raw) {
+    final q = _normalize(raw.trim());
+    if (q.isEmpty) return const [];
+    final out = <SearchResult>[];
+    for (final n in TransitNetwork.values) {
+      final f = feedFor(n);
+      if (f == null) continue;
+      for (final s in f.stops.values) {
+        if (_normalize(s.name).contains(q) ||
+            (s.code ?? '').toLowerCase().contains(q)) {
+          out.add(SearchResult(network: n, stop: s));
+          if (out.length >= 40) return out;
+        }
+      }
+      for (final r in f.routes.values) {
+        if (_normalize(r.displayName).contains(q) ||
+            _normalize(r.longName).contains(q)) {
+          out.add(SearchResult(network: n, route: r));
+          if (out.length >= 40) return out;
+        }
+      }
+    }
+    return out;
+  }
+
+  static String _normalize(String s) {
+    const map = {
+      'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a',
+      'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+      'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i',
+      'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
+      'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u',
+      'ç': 'c',
+    };
+    var out = s.toLowerCase();
+    map.forEach((k, v) => out = out.replaceAll(k, v));
+    return out;
   }
 
   Future<void> loadNetwork(TransitNetwork n) async {
@@ -195,6 +354,7 @@ class AppState extends ChangeNotifier {
 
     _carrisPatterns.clear();
     _carrisShapes.clear();
+    _carrisLines = null;
 
     // Os mapas tem de ser mutaveis: ensureCarrisPatternsInFeed adiciona
     // trips, stop_times e shapes quando o utilizador abre uma carreira.
@@ -318,6 +478,7 @@ class AppState extends ChangeNotifier {
         state.vehicles = await source.fetch();
       }
       state.realtimeError = null;
+      lastVehicleUpdate = DateTime.now();
     } catch (e) {
       state.realtimeError = 'Tempo real indisponível: $e';
     } finally {
