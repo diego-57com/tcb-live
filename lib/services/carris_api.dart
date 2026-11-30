@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/carris_models.dart';
 import '../models/gtfs_models.dart';
+import '../models/service_alert.dart';
 import '../models/vehicle.dart';
 
 /// URL base da API pública da Carris Metropolitana.
@@ -155,6 +156,49 @@ class CarrisApi {
         updatedAt: m['timestamp'] == null
             ? null
             : DateTime.fromMillisecondsSinceEpoch((m['timestamp'] as num).toInt()),
+      );
+    }).toList();
+  }
+
+  /// Avisos de serviço ativos (GTFS-RT em JSON).
+  Future<List<ServiceAlert>> fetchAlerts() async {
+    final data = await _get('/alerts') as List;
+    return data.whereType<Map>().toList().asMap().entries.map((entry) {
+      final i = entry.key;
+      final m = entry.value;
+      String translate(dynamic node) {
+        final translations = (node?['translation'] as List?) ?? const [];
+        for (final t in translations) {
+          if (t is Map && (t['language'] == 'pt' || t['language'] == 'pt-PT')) {
+            return (t['text'] ?? '').toString();
+          }
+        }
+        if (translations.isNotEmpty && translations.first is Map) {
+          return (translations.first['text'] ?? '').toString();
+        }
+        return '';
+      }
+
+      final periods = (m['active_period'] as List?) ?? const [];
+      final first = periods.isNotEmpty && periods.first is Map ? periods.first : null;
+      final lineIds = <String>[];
+      for (final e in ((m['informed_entity'] as List?) ?? const [])) {
+        if (e is Map && e['route_id'] != null) lineIds.add(e['route_id'].toString());
+      }
+
+      return ServiceAlert(
+        id: (m['id'] ?? 'alert-$i').toString(),
+        title: translate(m['header_text']),
+        description: translate(m['description_text']),
+        effect: (m['effect'] ?? 'UNKNOWN_EFFECT').toString(),
+        cause: (m['cause'] ?? 'UNKNOWN_CAUSE').toString(),
+        lineIds: lineIds,
+        start: first?['start'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch((first!['start'] as num).toInt() * 1000),
+        end: first?['end'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch((first!['end'] as num).toInt() * 1000),
       );
     }).toList();
   }
