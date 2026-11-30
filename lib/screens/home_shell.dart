@@ -26,7 +26,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: _screens),
+      // Constrói apenas o ecrã visível. Com IndexedStack, os quatro ecrãs
+      // reconstruíam a cada atualização de posições (10 s), incluindo a lista
+      // de ~12 800 paragens da Carris — isso deixava a app travada.
+      body: _screens[_index],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
