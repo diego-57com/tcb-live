@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../models/vehicle.dart';
-
 /// Marcador de paragem no mapa.
 class StopMarkerWidget extends StatelessWidget {
   const StopMarkerWidget({
@@ -27,11 +25,11 @@ class StopMarkerWidget extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
         border: Border.all(color: ring, width: 2),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
             color: Colors.black26,
             blurRadius: 4,
-            offset: const Offset(0, 1),
+            offset: Offset(0, 1),
           ),
         ],
       ),
