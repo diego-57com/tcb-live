@@ -31,8 +31,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final lines = <String>{};
     for (final a in app.alerts) {
       for (final id in a.lineIds) {
-        final short = id.replaceFirst(RegExp(r'^\[[^\]]+\]'), '');
-        lines.add(short.split('_').first);
+        lines.add(_shortLine(id));
       }
     }
     final sorted = lines.toList()..sort();
@@ -40,9 +39,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final filtered = _lineFilter == null
         ? app.alerts
         : app.alerts
-            .where((a) => a.lineIds.any((id) =>
-                id.replaceFirst(RegExp(r'^\[[^\]]+\]'), '').split('_').first ==
-                _lineFilter))
+            .where((a) => a.lineIds.any((id) => _shortLine(id) == _lineFilter))
             .toList();
 
     return Scaffold(
@@ -105,8 +102,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                           : ListView.separated(
                               padding: const EdgeInsets.all(16),
                               itemCount: filtered.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 12),
+                              separatorBuilder: (_, __) => const SizedBox(height: 12),
                               itemBuilder: (context, i) =>
                                   _AlertCard(alert: filtered[i]),
                             ),
@@ -116,6 +112,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
       ),
     );
   }
+
+  static String _shortLine(String id) =>
+      id.replaceFirst(RegExp(r'^\[[^\]]+\]'), '').split('_').first;
 }
 
 class _AlertCard extends StatelessWidget {
@@ -127,77 +126,80 @@ class _AlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = Color(alert.colorValue);
+
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(width: 5, color: color),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: color.withAlpha(40),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          alert.effectLabel,
-                          style: TextStyle(
-                            color: color,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          alert.title,
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (alert.description.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      alert.description,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                  if (alert.lineIds.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 5, color: color),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        for (final id in alert.lineIds.take(6))
-                          Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(
-                              id.replaceFirst(RegExp(r'^\[[^\]]+\]'), ''),
-                              style: const TextStyle(fontSize: 11),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: color.withAlpha(40),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            alert.effectLabel,
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            alert.title,
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
                       ],
                     ),
+                    if (alert.description.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        alert.description,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                    if (alert.lineIds.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final id in alert.lineIds.take(6))
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                id.replaceFirst(RegExp(r'^\[[^\]]+\]'), ''),
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
