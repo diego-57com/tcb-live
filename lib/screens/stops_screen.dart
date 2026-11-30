@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models/gtfs_models.dart';
@@ -30,7 +31,13 @@ class _StopsScreenState extends State<StopsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
+    // Selecionamos apenas o que a lista usa: os feeds, favoritos e localização.
+    // Assim, as atualizações de veículos (a cada 10 s) não reconstruem nem
+    // reprocessam as ~12 800 paragens da Carris.
+    final tcbFeed = context.select<AppState, GtfsFeed?>((a) => a.feedFor(TransitNetwork.tcb));
+    final carrisFeed = context.select<AppState, GtfsFeed?>((a) => a.feedFor(TransitNetwork.carris));
+    final favorites = context.select<AppState, Set<String>>((a) => a.favorites);
+    final location = context.select<AppState, LatLng?>((a) => a.currentLocation);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Paragens')),
@@ -71,7 +78,9 @@ class _StopsScreenState extends State<StopsScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Expanded(child: _buildList(context, app)),
+          Expanded(
+            child: _buildList(context, tcbFeed, carrisFeed, favorites, location),
+          ),
         ],
       ),
     );
@@ -101,7 +110,13 @@ class _StopsScreenState extends State<StopsScreen> {
     );
   }
 
-  Widget _buildList(BuildContext context, AppState app) {
+  Widget _buildList(
+    BuildContext context,
+    GtfsFeed? tcbFeed,
+    GtfsFeed? carrisFeed,
+    Set<String> favorites,
+    LatLng? location,
+  ) {
     final query = _normalize(_search.text.trim());
     final networks = _network == null
         ? TransitNetwork.values
@@ -109,7 +124,7 @@ class _StopsScreenState extends State<StopsScreen> {
 
     final entries = <_StopEntry>[];
     for (final n in networks) {
-      final feed = app.feedFor(n);
+      final feed = n == TransitNetwork.tcb ? tcbFeed : carrisFeed;
       if (feed == null) continue;
       for (final s in feed.stops.values) {
         if (query.isNotEmpty) {
@@ -117,13 +132,13 @@ class _StopsScreenState extends State<StopsScreen> {
           final code = _normalize(s.code ?? '');
           if (!name.contains(query) && !code.contains(query)) continue;
         }
-        if (_filter == _Filter.favorites && !app.isFavorite(n, s.id)) continue;
+        if (_filter == _Filter.favorites && !_isFav(favorites, n, s.id)) continue;
         entries.add(_StopEntry(network: n, stop: s));
       }
     }
 
     if (_filter == _Filter.nearby) {
-      final origin = app.currentLocation ?? kDefaultCenter;
+      final origin = location ?? kDefaultCenter;
       entries.sort((a, b) => LocationService.distanceMeters(origin, a.stop.point)
           .compareTo(LocationService.distanceMeters(origin, b.stop.point)));
     } else {
@@ -148,7 +163,7 @@ class _StopsScreenState extends State<StopsScreen> {
         itemBuilder: (context, i) {
           final e = entries[i];
           final stop = e.stop;
-          final fav = app.isFavorite(e.network, stop.id);
+          final fav = _isFav(favorites, e.network, stop.id);
           return ListTile(
             leading: _StopBadge(stop: stop, network: e.network),
             title: Text(stop.name),
@@ -162,7 +177,8 @@ class _StopsScreenState extends State<StopsScreen> {
                 fav ? Icons.star : Icons.star_border,
                 color: fav ? Colors.amber : null,
               ),
-              onPressed: () => app.toggleFavorite(e.network, stop.id),
+              onPressed: () =>
+                  context.read<AppState>().toggleFavorite(e.network, stop.id),
             ),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
@@ -173,6 +189,10 @@ class _StopsScreenState extends State<StopsScreen> {
         },
       );
   }
+
+  static bool _isFav(Set<String> favorites, TransitNetwork n, String id) =>
+      favorites.contains(AppState.favoriteKey(n, id)) ||
+      (n == TransitNetwork.tcb && favorites.contains(id));
 
   static int _numCompare(String a, String b) {
     final na = int.tryParse(a.replaceAll(RegExp(r'[^0-9]'), ''));
