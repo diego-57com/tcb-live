@@ -54,6 +54,7 @@ class JsonVehiclesSource implements RealtimeSource {
         bearing: _num(item, config.bearingField),
         speedKmh: _num(item, config.speedField),
         tripId: _str(item, config.tripField),
+        directionId: _int(item, config.directionField),
         updatedAt: _date(item, config.updatedAtField),
       ));
     }
@@ -71,6 +72,13 @@ class JsonVehiclesSource implements RealtimeSource {
     if (v == null) return null;
     if (v is num) return v.toDouble();
     return double.tryParse(v.toString());
+  }
+
+  static int? _int(Map item, String? path) {
+    final v = _dig(item, path);
+    if (v == null) return null;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString());
   }
 
   static int? _color(Map item, String? path) {
@@ -126,6 +134,7 @@ class JsonVehiclesConfig {
     this.bearingField = 'bearing',
     this.speedField = 'speed',
     this.tripField = 'trip_id',
+    this.directionField = 'direction_id',
     this.updatedAtField = 'timestamp',
   });
 
@@ -144,5 +153,6 @@ class JsonVehiclesConfig {
   final String? bearingField;
   final String? speedField;
   final String? tripField;
+  final String? directionField;
   final String? updatedAtField;
 }
