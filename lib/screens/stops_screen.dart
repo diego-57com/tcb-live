@@ -9,7 +9,7 @@ import 'stop_detail_screen.dart';
 
 enum _Filter { all, favorites, nearby }
 
-/// Lista e pesquisa de paragens.
+/// Lista e pesquisa de paragens das duas redes.
 class StopsScreen extends StatefulWidget {
   const StopsScreen({super.key});
 
@@ -20,6 +20,7 @@ class StopsScreen extends StatefulWidget {
 class _StopsScreenState extends State<StopsScreen> {
   final _search = TextEditingController();
   _Filter _filter = _Filter.all;
+  TransitNetwork? _network;
 
   @override
   void dispose() {
@@ -30,83 +31,106 @@ class _StopsScreenState extends State<StopsScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final feed = app.feed;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Paragens')),
-      body: feed == null
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SearchField(
+              controller: _search,
+              hint: 'Pesquisar paragem (nome ou nº)…',
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: SearchField(
-                    controller: _search,
-                    hint: 'Pesquisar paragem (nome ou nº)…',
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                SizedBox(
-                  height: 40,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: [
-                      _chip(_Filter.all, 'Todas', Icons.all_inclusive),
-                      _chip(_Filter.favorites, 'Favoritas', Icons.star),
-                      _chip(_Filter.nearby, 'Próximas', Icons.near_me),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: _buildList(context, app, feed),
-                ),
+                _chip('Todas as redes', null, Icons.apps, selected: _network == null),
+                for (final n in TransitNetwork.values)
+                  _chip(n.shortLabel, n, n == TransitNetwork.tcb
+                      ? Icons.directions_bus
+                      : Icons.location_city, selected: _network == n),
               ],
             ),
-    );
-  }
-
-  Widget _chip(_Filter value, String label, IconData icon) {
-    final scheme = Theme.of(context).colorScheme;
-    final selected = _filter == value;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        selected: selected,
-        avatar: Icon(
-          icon,
-          size: 18,
-          color: selected ? scheme.onSecondaryContainer : scheme.outline,
-        ),
-        label: Text(label),
-        onSelected: (_) => setState(() => _filter = value),
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                _chip(_Filter.all, 'Todas', Icons.all_inclusive),
+                _chip(_Filter.favorites, 'Favoritas', Icons.star),
+                _chip(_Filter.nearby, 'Próximas', Icons.near_me),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(child: _buildList(context, app)),
+        ],
       ),
     );
   }
 
-  Widget _buildList(BuildContext context, AppState app, GtfsFeed feed) {
+  Widget _chip(dynamic value, dynamic id, IconData icon, {bool? selected}) {
+    final scheme = Theme.of(context).colorScheme;
+    final isSelected = selected ?? (value is _Filter ? _filter == value : false);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilterChip(
+        selected: isSelected,
+        avatar: Icon(
+          icon,
+          size: 18,
+          color: isSelected ? scheme.onSecondaryContainer : scheme.outline,
+        ),
+        label: Text(value.toString()),
+        onSelected: (_) => setState(() {
+          if (value is _Filter) {
+            _filter = value;
+          } else if (id == null || id is TransitNetwork) {
+            _network = id;
+          }
+        }),
+      ),
+    );
+  }
+
+  Widget _buildList(BuildContext context, AppState app) {
     final query = _normalize(_search.text.trim());
-    var stops = feed.stops.values.where((s) {
-      if (query.isNotEmpty) {
-        final name = _normalize(s.name);
-        final code = _normalize(s.code ?? '');
-        if (!name.contains(query) && !code.contains(query)) return false;
+    final networks = _network == null
+        ? TransitNetwork.values
+        : <TransitNetwork>[_network!];
+
+    final entries = <_StopEntry>[];
+    for (final n in networks) {
+      final feed = app.feedFor(n);
+      if (feed == null) continue;
+      for (final s in feed.stops.values) {
+        if (query.isNotEmpty) {
+          final name = _normalize(s.name);
+          final code = _normalize(s.code ?? '');
+          if (!name.contains(query) && !code.contains(query)) continue;
+        }
+        if (_filter == _Filter.favorites && !app.isFavorite(n, s.id)) continue;
+        entries.add(_StopEntry(network: n, stop: s));
       }
-      if (_filter == _Filter.favorites && !app.favorites.contains(s.id)) {
-        return false;
-      }
-      return true;
-    }).toList();
+    }
 
     if (_filter == _Filter.nearby) {
       final origin = app.currentLocation ?? kDefaultCenter;
-      stops = LocationService.sortByDistance(stops, origin);
+      entries.sort((a, b) => LocationService.distanceMeters(origin, a.stop.point)
+          .compareTo(LocationService.distanceMeters(origin, b.stop.point)));
     } else {
-      stops.sort((a, b) => _numCompare(a.name, b.name));
+      entries.sort((a, b) => _numCompare(a.stop.name, b.stop.name));
     }
 
-    if (stops.isEmpty) {
+    if (entries.isEmpty) {
       return EmptyState(
         icon: _filter == _Filter.favorites ? Icons.star_border : Icons.search_off,
         title: _filter == _Filter.favorites
@@ -119,37 +143,40 @@ class _StopsScreenState extends State<StopsScreen> {
     }
 
     return ListView.separated(
-      itemCount: stops.length,
-      separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
-      itemBuilder: (context, i) {
-        final stop = stops[i];
-        final fav = app.favorites.contains(stop.id);
-        return ListTile(
-          leading: _StopBadge(stop: stop),
-          title: Text(stop.name),
-          subtitle: Text(
-            stop.code != null && stop.code!.isNotEmpty
-                ? 'Paragem ${stop.code}'
-                : 'Paragem ${stop.id}',
-          ),
-          trailing: IconButton(
-            icon: Icon(
-              fav ? Icons.star : Icons.star_border,
-              color: fav ? Colors.amber : null,
+        itemCount: entries.length,
+        separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
+        itemBuilder: (context, i) {
+          final e = entries[i];
+          final stop = e.stop;
+          final fav = app.isFavorite(e.network, stop.id);
+          return ListTile(
+            leading: _StopBadge(stop: stop, network: e.network),
+            title: Text(stop.name),
+            subtitle: Text(
+              stop.code != null && stop.code!.isNotEmpty
+                  ? '${e.network.shortLabel} · Paragem ${stop.code}'
+                  : '${e.network.shortLabel} · Paragem ${stop.id}',
             ),
-            onPressed: () => app.toggleFavorite(stop.id),
-          ),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => StopDetailScreen(stop: stop)),
-          ),
-        );
-      },
-    );
+            trailing: IconButton(
+              icon: Icon(
+                fav ? Icons.star : Icons.star_border,
+                color: fav ? Colors.amber : null,
+              ),
+              onPressed: () => app.toggleFavorite(e.network, stop.id),
+            ),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => StopDetailScreen(stop: stop, network: e.network),
+              ),
+            ),
+          );
+        },
+      );
   }
 
   static int _numCompare(String a, String b) {
-    final na = int.tryParse(a);
-    final nb = int.tryParse(b);
+    final na = int.tryParse(a.replaceAll(RegExp(r'[^0-9]'), ''));
+    final nb = int.tryParse(b.replaceAll(RegExp(r'[^0-9]'), ''));
     if (na != null && nb != null && na != nb) return na.compareTo(nb);
     return a.compareTo(b);
   }
@@ -169,10 +196,17 @@ class _StopsScreenState extends State<StopsScreen> {
   }
 }
 
+class _StopEntry {
+  const _StopEntry({required this.network, required this.stop});
+  final TransitNetwork network;
+  final Stop stop;
+}
+
 class _StopBadge extends StatelessWidget {
-  const _StopBadge({required this.stop});
+  const _StopBadge({required this.stop, required this.network});
 
   final Stop stop;
+  final TransitNetwork network;
 
   @override
   Widget build(BuildContext context) {
@@ -182,11 +216,11 @@ class _StopBadge extends StatelessWidget {
         : stop.id;
     return CircleAvatar(
       radius: 20,
-      backgroundColor: scheme.primaryContainer,
+      backgroundColor: Color(network.colorValue).withAlpha(48),
       child: Text(
         label,
         style: TextStyle(
-          color: scheme.onPrimaryContainer,
+          color: Color(network.colorValue),
           fontWeight: FontWeight.w700,
           fontSize: label.length > 3 ? 11 : 13,
         ),
