@@ -18,7 +18,9 @@ class CarrisApi {
   final String baseUrl;
 
   Future<dynamic> _get(String path) async {
-    final resp = await http.get(Uri.parse('$baseUrl$path'));
+    final resp = await http
+        .get(Uri.parse('$baseUrl$path'))
+        .timeout(const Duration(seconds: 15));
     if (resp.statusCode != 200) {
       throw Exception('Carris HTTP ${resp.statusCode} em $path');
     }
