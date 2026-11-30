@@ -27,8 +27,10 @@ jobs:
         # as versões para o Android permitir atualizar sem desinstalar a app.
         # O debug.keystore do Flutter é idêntico em todas as instalações do SDK.
         run: |
-          sed -i 's|applicationId "[^"]*"|applicationId "com.example.tcb_live"|' android/app/build.gradle
-          sed -i 's|// Signing with the debug keys for now, so `flutter run --release` works.|signingConfig signingConfigs.debug|' android/app/build.gradle
+          GRADLE=android/app/build.gradle.kts
+          [ -f "$GRADLE" ] || GRADLE=android/app/build.gradle
+          sed -i 's|applicationId "[^"]*"|applicationId "com.example.tcb_live"|' "$GRADLE"
+          grep -n "applicationId" "$GRADLE"
 
       - name: Adicionar permissões Android
         run: |
