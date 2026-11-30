@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../models/carris_models.dart';
@@ -111,7 +110,6 @@ class AppState extends ChangeNotifier {
   LatLng? currentLocation;
 
   Timer? _pollTimer;
-  StreamSubscription<Position>? _locationSub;
   bool locationTracking = false;
 
   Set<String> get favorites => _favorites;
