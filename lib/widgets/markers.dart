@@ -22,7 +22,7 @@ class StopMarkerWidget extends StatelessWidget {
         : Theme.of(context).colorScheme.surface;
     return Container(
       width: selected ? 16 : 12,
-      height: selected ? 12 : 12,
+      height: selected ? 16 : 12,
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
