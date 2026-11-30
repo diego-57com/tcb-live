@@ -45,7 +45,9 @@ class GtfsRepository {
   }
 
   Future<List<int>> _download() async {
-    final resp = await http.get(Uri.parse(url));
+    final resp = await http
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 30));
     if (resp.statusCode != 200) {
       throw Exception('Falha ao descarregar GTFS (HTTP ${resp.statusCode})');
     }
