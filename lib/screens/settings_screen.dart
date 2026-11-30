@@ -76,6 +76,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _sectionTitle(context, 'Rede'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Escolhe a rede de transportes a mostrar na app.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final n in TransitNetwork.values)
+                        ChoiceChip(
+                          avatar: Icon(
+                            n == TransitNetwork.tcb
+                                ? Icons.directions_bus
+                                : Icons.location_city,
+                            size: 16,
+                          ),
+                          label: Text(n.label),
+                          selected: app.network == n,
+                          onSelected: (_) => app.setNetwork(n),
+                        ),
+                    ],
+                  ),
+                  if (app.network == TransitNetwork.carris) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'As posições em direto da Carris vêm da API pública. '
+                      'Não é preciso configurar nada.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
           _sectionTitle(context, 'Tempo real'),
           Card(
             child: Padding(
@@ -217,7 +264,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'TCB Live · v1.4.0',
+              'TCB Live · v1.5.0',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.outline,
                   ),
