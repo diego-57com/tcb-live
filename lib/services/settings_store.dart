@@ -19,6 +19,7 @@ class SettingsStore {
   static const _kColorField = 'realtime_color_field';
   static const _kRefreshSeconds = 'refresh_seconds';
   static const _kLocationTracking = 'location_tracking';
+  static const _kActiveNetwork = 'active_network';
 
   static Future<SettingsStore> load() async {
     return SettingsStore._(await SharedPreferences.getInstance());
@@ -30,6 +31,11 @@ class SettingsStore {
   bool get locationTracking => _prefs.getBool(_kLocationTracking) ?? false;
   Future<void> setLocationTracking(bool v) =>
       _prefs.setBool(_kLocationTracking, v);
+
+  /// 'tcb' ou 'carris'.
+  String get activeNetwork => _prefs.getString(_kActiveNetwork) ?? 'tcb';
+  Future<void> setActiveNetwork(String v) =>
+      _prefs.setString(_kActiveNetwork, v);
 
   Future<void> setFavorite(String stopId, bool fav) async {
     final s = favoriteStopIds;
