@@ -11,7 +11,7 @@ import '../widgets/markers.dart';
 import 'route_detail_screen.dart';
 import 'stop_detail_screen.dart';
 
-/// Mapa principal: paragens, posições em tempo real e localização do utilizador.
+/// Mapa principal: paragens e posições em direto das duas redes.
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -21,7 +21,14 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   final MapController _controller = MapController();
-  bool _showStops = true;
+  final Map<TransitNetwork, bool> _showStops = {
+    TransitNetwork.tcb: true,
+    TransitNetwork.carris: false,
+  };
+  final Map<TransitNetwork, bool> _showVehicles = {
+    TransitNetwork.tcb: true,
+    TransitNetwork.carris: true,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -34,67 +41,60 @@ class _MapScreenState extends State<MapScreen> {
           children: [
             CircularProgressIndicator(),
             SizedBox(height: 16),
-            Text('A carregar dados da TCB…'),
+            Text('A carregar dados das redes…'),
           ],
         ),
       );
     }
 
-    if (app.error != null) {
-      return EmptyState(
-        icon: Icons.cloud_off,
-        title: 'Sem ligação aos dados',
-        subtitle: app.error,
-      );
-    }
-
-    final feed = app.feed!;
     final markers = <Marker>[];
 
-    if (_showStops) {
-      // A Carris tem ~12 700 paragens: limitamos os marcadores para não
-      // sobrecarregar o mapa. A pesquisa e as listas continuam completas.
-      final allStops = feed.stops.values;
-      final visibleStops = app.network == TransitNetwork.carris
-          ? allStops.take(800)
-          : allStops;
-      for (final stop in visibleStops) {
-        markers.add(Marker(
-          point: stop.point,
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          child: GestureDetector(
-            onTap: () => _openStop(stop),
-            child: Center(
-              child: StopMarkerWidget(
-                selected: false,
-                color: Theme.of(context).colorScheme.primary,
+    for (final n in TransitNetwork.values) {
+      final feed = app.feedFor(n);
+
+      // Paragens: limite na Carris (~12 700 paragens) para não travar o mapa.
+      if (_showStops[n]! && feed != null) {
+        final stops = feed.stops.values;
+        final visible = n == TransitNetwork.carris ? stops.take(800) : stops;
+        for (final stop in visible) {
+          markers.add(Marker(
+            point: stop.point,
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            child: GestureDetector(
+              onTap: () => _openStop(stop, n),
+              child: Center(
+                child: StopMarkerWidget(
+                  selected: false,
+                  color: Color(n.colorValue),
+                ),
               ),
             ),
-          ),
-        ));
+          ));
+        }
+      }
+
+      if (_showVehicles[n]!) {
+        for (final v in app.vehiclesFor(n)) {
+          markers.add(Marker(
+            point: v.point,
+            width: 48,
+            height: 60,
+            alignment: Alignment.center,
+            child: GestureDetector(
+              onTap: () => _openVehicle(v, n),
+              child: BusMarkerWidget(
+                color: _vehicleColor(context, app, n, v),
+                bearing: v.bearing,
+                label: v.routeName,
+              ),
+            ),
+          ));
+        }
       }
     }
 
-    for (final v in app.vehicles) {
-      markers.add(Marker(
-        point: v.point,
-        width: 48,
-        height: 60,
-        alignment: Alignment.center,
-        child: GestureDetector(
-          onTap: () => _openVehicle(v),
-          child: BusMarkerWidget(
-            color: _vehicleColor(context, app, v),
-            bearing: v.bearing,
-            label: v.routeName,
-          ),
-        ),
-      ));
-    }
-
-    // Ponto azul do utilizador.
     if (app.currentLocation != null) {
       markers.add(Marker(
         point: app.currentLocation!,
@@ -114,7 +114,7 @@ class _MapScreenState extends State<MapScreen> {
             initialZoom: 13,
             minZoom: 10,
             maxZoom: 18,
-            onTap: (_, __) => _hideKeyboard(),
+            onTap: (_, __) => FocusManager.instance.primaryFocus?.unfocus(),
           ),
           children: [
             TileLayer(
@@ -125,34 +125,62 @@ class _MapScreenState extends State<MapScreen> {
             MarkerLayer(markers: markers),
           ],
         ),
-        if (app.realtimeEnabled)
-          Positioned(
-            top: 12,
-            left: 12,
-            right: 12,
-            child: _RealtimeChip(app: app),
+
+        // Estado do tempo real por rede.
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final n in TransitNetwork.values)
+                _NetworkChip(network: n, app: app),
+            ],
           ),
+        ),
+
+        // Controlos de camadas + localização.
         Positioned(
           right: 12,
           bottom: 12,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FloatingActionButton.small(
-                heroTag: 'stops',
-                tooltip: _showStops ? 'Ocultar paragens' : 'Mostrar paragens',
-                backgroundColor: _showStops
-                    ? Theme.of(context).colorScheme.primaryContainer
-                    : Theme.of(context).colorScheme.surfaceContainerHigh,
-                onPressed: () => setState(() => _showStops = !_showStops),
-                child: Icon(
-                  Icons.signpost,
-                  color: _showStops
-                      ? Theme.of(context).colorScheme.onPrimaryContainer
-                      : Theme.of(context).colorScheme.onSurface,
+              for (final n in TransitNetwork.values) ...[
+                FloatingActionButton.small(
+                  heroTag: 'stops-${n.name}',
+                  tooltip: '${_showStops[n]! ? 'Ocultar' : 'Mostrar'} paragens ${n.shortLabel}',
+                  backgroundColor: _showStops[n]!
+                      ? Color(n.colorValue).withAlpha(220)
+                      : Theme.of(context).colorScheme.surfaceContainerHigh,
+                  onPressed: () =>
+                      setState(() => _showStops[n] = !_showStops[n]!),
+                  child: Icon(
+                    Icons.signpost,
+                    color: _showStops[n]!
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: 'vehicles-${n.name}',
+                  tooltip: '${_showVehicles[n]! ? 'Ocultar' : 'Mostrar'} autocarros ${n.shortLabel}',
+                  backgroundColor: _showVehicles[n]!
+                      ? Color(n.colorValue).withAlpha(220)
+                      : Theme.of(context).colorScheme.surfaceContainerHigh,
+                  onPressed: () =>
+                      setState(() => _showVehicles[n] = !_showVehicles[n]!),
+                  child: Icon(
+                    Icons.directions_bus,
+                    color: _showVehicles[n]!
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               FloatingActionButton.small(
                 heroTag: 'locate',
                 tooltip: 'A minha localização',
@@ -177,33 +205,32 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  Color _vehicleColor(BuildContext context, AppState app, LiveVehicle v) {
+  Color _vehicleColor(BuildContext context, AppState app, TransitNetwork n, LiveVehicle v) {
     if (v.routeColor != null) return Color(v.routeColor!);
-    final feed = app.feed;
+    final feed = app.feedFor(n);
     if (feed != null && v.routeName != null) {
       final route = feed.routeByShortName(v.routeName!);
       if (route != null) return Color(route.colorValue);
     }
-    return Theme.of(context).colorScheme.primary;
+    return Color(n.colorValue);
   }
 
-  void _hideKeyboard() {
-    FocusManager.instance.primaryFocus?.unfocus();
-  }
-
-  void _openStop(Stop stop) {
+  void _openStop(Stop stop, TransitNetwork n) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => StopDetailScreen(stop: stop)),
+      MaterialPageRoute(
+        builder: (_) => StopDetailScreen(stop: stop, network: n),
+      ),
     );
   }
 
-  void _openVehicle(LiveVehicle v) {
+  void _openVehicle(LiveVehicle v, TransitNetwork n) {
     final number = (v.routeName ?? '').trim();
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) {
-        final color = _vehicleColor(context, context.read<AppState>(), v);
+        final app = context.read<AppState>();
+        final color = _vehicleColor(context, app, n, v);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -224,10 +251,20 @@ class _MapScreenState extends State<MapScreen> {
                         style: Theme.of(ctx).textTheme.titleMedium,
                       ),
                     ),
+                    Chip(
+                      label: Text(n.shortLabel),
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Text('Rede: ${n.label}'),
+                if (v.directionId != null) ...[
+                  const SizedBox(height: 4),
+                  Text('Sentido: ${v.directionId}'),
+                ],
                 if (v.bearing != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Text('Rumo: ${v.bearing!.round()}°'),
                 ],
                 const SizedBox(height: 16),
@@ -243,6 +280,7 @@ class _MapScreenState extends State<MapScreen> {
                           MaterialPageRoute(
                             builder: (_) => RouteDetailScreen(
                               shortName: number,
+                              network: n,
                               initialHeadsign: v.headsign,
                             ),
                           ),
@@ -259,56 +297,62 @@ class _MapScreenState extends State<MapScreen> {
   }
 }
 
-class _RealtimeChip extends StatelessWidget {
-  const _RealtimeChip({required this.app});
+class _NetworkChip extends StatelessWidget {
+  const _NetworkChip({required this.network, required this.app});
 
+  final TransitNetwork network;
   final AppState app;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    IconData icon;
+    final state = app.stateFor(network);
+
     String text;
     Color bg;
+    IconData icon;
 
-    if (app.realtimeError != null) {
+    if (state.realtimeError != null) {
       icon = Icons.error_outline;
-      text = app.realtimeError!;
+      text = '${network.shortLabel}: ${state.realtimeError}';
       bg = scheme.errorContainer;
-    } else if (app.vehiclesLoading) {
+    } else if (state.vehiclesLoading) {
       icon = Icons.sync;
-      text = 'A atualizar posições…';
+      text = '${network.shortLabel}: a atualizar…';
       bg = scheme.surfaceContainerHigh;
     } else {
       icon = Icons.wifi_tethering;
-      text = '${app.vehicles.length} autocarros em direto';
-      bg = scheme.primaryContainer;
+      text = '${network.shortLabel}: ${state.vehicles.length} em direto';
+      bg = Color(network.colorValue).withAlpha(48);
     }
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: scheme.onSurface),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: scheme.onSurface),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: scheme.onSurface),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: scheme.onSurface),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
