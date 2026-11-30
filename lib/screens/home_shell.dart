@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'alerts_screen.dart';
 import 'map_screen.dart';
 import 'routes_screen.dart';
 import 'settings_screen.dart';
@@ -20,6 +21,7 @@ class _HomeShellState extends State<HomeShell> {
     MapScreen(),
     StopsScreen(),
     RoutesScreen(),
+    AlertsScreen(),
     SettingsScreen(),
   ];
 
@@ -48,6 +50,11 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.route_outlined),
             selectedIcon: Icon(Icons.route),
             label: 'Carreiras',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.campaign_outlined),
+            selectedIcon: Icon(Icons.campaign),
+            label: 'Avisos',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
