@@ -210,7 +210,6 @@ class _StopBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final label = stop.code != null && stop.code!.isNotEmpty
         ? stop.code!
         : stop.id;
