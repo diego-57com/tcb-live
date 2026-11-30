@@ -15,7 +15,7 @@ An Android app for the **TCB — Transportes Coletivos do Barreiro** and **Carri
 - User location shown as a blue dot, with optional continuous tracking.
 - Direction selector on a route: show only the buses going the way you want.
 - Configurable refresh interval and a configurable JSON realtime source.
-- **Two networks**: switch between TCB (Barreiro) and Carris Metropolitana in Settings.
+- **Two networks at the same time**: TCB (Barreiro) and Carris Metropolitana are both loaded and shown together. Each map layer can be toggled independently.
 
 ## Data and licensing
 
@@ -48,7 +48,7 @@ lib/
     departure_engine.dart   # next departures
     realtime_source.dart    # JSON realtime source
     location_service.dart   # GPS + distances
-    settings_store.dart     # persisted preferences (incl. active network)
+    settings_store.dart     # persisted preferences (favourites, realtime, tracking)
   state/app_state.dart      # global state (provider)
   screens/                  # map, stops, routes, details, settings
   widgets/                  # markers, badges, tiles, empty states
@@ -62,8 +62,12 @@ lib/
 - `JsonVehiclesSource` maps an arbitrary JSON payload into `LiveVehicle` objects. The array path and
   the field paths are configurable at runtime; defaults target a generic flat schema.
 - State is centralised in `AppState` (ChangeNotifier) and consumed through `provider`.
-- `AppState.setNetwork()` switches between the two networks, reloads the static data and restarts
-  the realtime poller. For TCB it downloads the GTFS ZIP; for Carris it reads `/stops` and `/routes`.
+- `AppState` keeps one `NetworkState` per network (TCB and Carris), both loaded at startup. Static
+  data and vehicle positions are fetched in parallel; a failure in one network does not break the other.
+- Each screen carries the network explicitly (`StopDetailScreen(network:)`,
+  `RouteDetailScreen(network:)`), so identical stop/line IDs from different networks never collide.
+  Favourites are namespaced as `tcb:<id>` or `carris:<id>`.
+- The map has independent layer toggles per network; Carris stops are capped at 800 markers.
 - Carris patterns, shapes and arrivals are fetched on demand (`/patterns/:id`, `/shapes/:id`,
   `/arrivals/by_stop/:id`) and cached in memory. The pattern is converted into `Trip`/`StopTime`
   objects so the existing route screen works for both networks.
@@ -84,10 +88,17 @@ permissions before building.
 **Locally** (requires Flutter 3.27+ and Android Studio):
 
 ```bash
-flutter create --platforms=android --project-name tcb_live .
+flutter create --platforms=android --org=com.example --project-name tcb_live .
 flutter pub get
 flutter run
 ```
+
+### Updating without uninstalling
+
+The CI workflow pins `applicationId` to `com.example.tcb_live` and signs every release with the
+Flutter SDK's standard debug keystore. Both stay identical across builds, so a new APK installs over
+the previous version and keeps app data (favourites and settings). If you build locally, use the same
+`--org com.example --project-name tcb_live` flags and do not change the signing configuration.
 
 ### Android permissions
 
@@ -101,7 +112,7 @@ For TCB, the Settings screen lets the user enter the endpoint URL, the array pat
 (latitude, longitude, bearing, headsign, colour). Values are stored on the device only. Nothing is
 committed to the repository.
 
-For Carris Metropolitana no configuration is needed: switching to that network automatically uses
+For Carris Metropolitana no configuration is needed: the app automatically uses
 `https://api.carrismetropolitana.pt/v2/vehicles` with the matching field mapping.
 
 ## Troubleshooting
