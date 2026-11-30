@@ -52,7 +52,13 @@ class _MapScreenState extends State<MapScreen> {
     final markers = <Marker>[];
 
     if (_showStops) {
-      for (final stop in feed.stops.values) {
+      // A Carris tem ~12 700 paragens: limitamos os marcadores para não
+      // sobrecarregar o mapa. A pesquisa e as listas continuam completas.
+      final allStops = feed.stops.values;
+      final visibleStops = app.network == TransitNetwork.carris
+          ? allStops.take(800)
+          : allStops;
+      for (final stop in visibleStops) {
         markers.add(Marker(
           point: stop.point,
           width: 30,
