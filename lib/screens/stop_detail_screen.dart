@@ -11,9 +11,14 @@ import 'route_detail_screen.dart';
 
 /// Detalhe de uma paragem: próximas passagens e carreiras que ali param.
 class StopDetailScreen extends StatefulWidget {
-  const StopDetailScreen({super.key, required this.stop});
+  const StopDetailScreen({
+    super.key,
+    required this.stop,
+    required this.network,
+  });
 
   final Stop stop;
+  final TransitNetwork network;
 
   @override
   State<StopDetailScreen> createState() => _StopDetailScreenState();
@@ -22,7 +27,8 @@ class StopDetailScreen extends StatefulWidget {
 class _StopDetailScreenState extends State<StopDetailScreen> {
   DateTime _now = DateTime.now();
   Timer? _timer;
-  List<Departure> _carrisDepartures = const [];
+  List<Departure> _liveDepartures = const [];
+  bool _loadingLive = false;
 
   @override
   void initState() {
@@ -31,51 +37,65 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
     _refresh();
   }
 
-  Future<void> _refresh() async {
-    final app = context.read<AppState>();
-    if (app.network == TransitNetwork.carris) {
-      final list = await app.carrisDepartures(widget.stop.id);
-      if (!mounted) return;
-      setState(() {
-        _now = DateTime.now();
-        _carrisDepartures = list;
-      });
-    } else if (mounted) {
-      setState(() => _now = DateTime.now());
-    }
-  }
-
   @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    final isCarris = widget.network == TransitNetwork.carris;
+    if (isCarris) {
+      if (!mounted) return;
+      setState(() => _loadingLive = true);
+    }
+    final app = context.read<AppState>();
+    final list = isCarris
+        ? await app.carrisDepartures(widget.stop.id)
+        : <Departure>[];
+    if (!mounted) return;
+    setState(() {
+      _now = DateTime.now();
+      _liveDepartures = list;
+      _loadingLive = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final feed = app.feed;
+    final feed = app.feedFor(widget.network);
     final stop = widget.stop;
 
-    final departures = app.network == TransitNetwork.carris
-        ? _carrisDepartures
+    final departures = widget.network == TransitNetwork.carris
+        ? _liveDepartures
         : (feed == null
             ? const <Departure>[]
             : DepartureEngine.nextDepartures(feed, stop.id, _now));
 
     final routes = feed == null ? const <GtfsRoute>[] : feed.routesAtStop(stop.id);
-    final fav = app.favorites.contains(stop.id);
+    final fav = app.isFavorite(widget.network, stop.id);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(stop.name),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(stop.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              widget.network.label,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: Icon(
               fav ? Icons.star : Icons.star_border,
               color: fav ? Colors.amber : null,
             ),
-            onPressed: () => app.toggleFavorite(stop.id),
+            tooltip: fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+            onPressed: () => app.toggleFavorite(widget.network, stop.id),
           ),
         ],
       ),
@@ -85,13 +105,25 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              stop.code != null && stop.code!.isNotEmpty
-                  ? 'Paragem ${stop.code}'
-                  : 'Paragem ${stop.id}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+            Row(
+              children: [
+                Icon(
+                  widget.network == TransitNetwork.tcb
+                      ? Icons.directions_bus
+                      : Icons.location_city,
+                  size: 18,
+                  color: Color(widget.network.colorValue),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  stop.code != null && stop.code!.isNotEmpty
+                      ? 'Paragem ${stop.code} · ${widget.network.shortLabel}'
+                      : 'Paragem ${stop.id} · ${widget.network.shortLabel}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                ),
+              ],
             ),
             if (routes.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -108,12 +140,19 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
                         colorValue: r.colorValue,
                         size: 24,
                       ),
-                      label: Text(r.longName.isNotEmpty ? r.longName : 'Carreira ${r.displayName}'),
+                      label: Text(
+                        r.longName.isNotEmpty
+                            ? r.longName
+                            : 'Carreira ${r.displayName}',
+                      ),
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => RouteDetailScreen(
-                              shortName: r.shortName.trim().isEmpty ? r.id : r.shortName.trim(),
+                              shortName: r.shortName.trim().isEmpty
+                                  ? r.id
+                                  : r.shortName.trim(),
+                              network: widget.network,
                             ),
                           ),
                         );
@@ -131,16 +170,28 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Text(
-                  _clock(_now),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                ),
+                if (widget.network == TransitNetwork.carris && _loadingLive)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Text(
+                    _clock(_now),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                  ),
               ],
             ),
             const SizedBox(height: 4),
-            if (departures.isEmpty)
+            if (widget.network == TransitNetwork.carris && _loadingLive)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (departures.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 48),
                 child: EmptyState(
@@ -160,6 +211,7 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
                         shortName: d.route.shortName.trim().isEmpty
                             ? d.route.id
                             : d.route.shortName.trim(),
+                        network: widget.network,
                         initialHeadsign: d.headsign,
                       ),
                     ),
