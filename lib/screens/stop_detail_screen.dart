@@ -192,8 +192,8 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (departures.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 48),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
                 child: EmptyState(
                   icon: Icons.bus_alert,
                   title: 'Sem passagens nas próximas 2 horas',
