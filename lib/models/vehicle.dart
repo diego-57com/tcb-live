@@ -13,6 +13,7 @@ class LiveVehicle {
     this.bearing,
     this.speedKmh,
     this.tripId,
+    this.directionId,
     this.updatedAt,
   });
 
@@ -36,6 +37,9 @@ class LiveVehicle {
   /// Velocidade em km/h (pode ser null).
   final double? speedKmh;
   final String? tripId;
+
+  /// Sentido da viagem (0/1 na Carris Metropolitana).
+  final int? directionId;
   final DateTime? updatedAt;
 
   LatLng get point => LatLng(lat, lon);
@@ -51,6 +55,7 @@ class LiveVehicle {
     double? bearing,
     double? speedKmh,
     String? tripId,
+    int? directionId,
     DateTime? updatedAt,
   }) {
     return LiveVehicle(
@@ -64,6 +69,7 @@ class LiveVehicle {
       bearing: bearing ?? this.bearing,
       speedKmh: speedKmh ?? this.speedKmh,
       tripId: tripId ?? this.tripId,
+      directionId: directionId ?? this.directionId,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
