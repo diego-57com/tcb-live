@@ -1,6 +1,8 @@
-# TCB Live
+# TCB Live 2.0
 
 An Android app for the **TCB — Transportes Coletivos do Barreiro** and **Carris Metropolitana** (Lisbon metropolitan area) bus networks: stops, routes, timetables, next-departure boards, and a live map of vehicles on OpenStreetMap.
+
+> **2.0.0-rc.1** — reformulated interface, global search, service alerts, selectable theme and persistent map layers.
 
 > Independent project, not affiliated with TCB or Carris Metropolitana.
 
@@ -15,7 +17,12 @@ An Android app for the **TCB — Transportes Coletivos do Barreiro** and **Carri
 - User location shown as a blue dot, with optional continuous tracking.
 - Direction selector on a route: show only the buses going the way you want.
 - Configurable refresh interval and a configurable JSON realtime source.
-- **Two networks at the same time**: TCB (Barreiro) and Carris Metropolitana are both loaded and shown together. Each map layer can be toggled independently.
+- **Two networks at the same time**: TCB (Barreiro) and Carris Metropolitana are both loaded and shown together. Each map layer can be toggled independently and the choice is persisted.
+- **Global search**: one field on the map searches stops and lines from both networks at once.
+- **Service alerts** for Carris: a dedicated tab lists active disruptions, filterable by line.
+- **Theme selector**: system / light / dark.
+- **Vehicle details**: speed, heading, direction and last position time.
+- **Manual refresh** and a "last updated" indicator on the map.
 
 ## Data and licensing
 
