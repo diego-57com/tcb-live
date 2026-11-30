@@ -28,7 +28,11 @@ class Departure {
 
   /// Minutos até à partida (pode ser 0 para "agora").
   int minutesUntil(DateTime now) {
-    final nowSec = now.hour * 3600 + now.minute * 60 + now.second;
+    var nowSec = now.hour * 3600 + now.minute * 60 + now.second;
+    // Viagens pós-meia-noite (ex.: 25:30) pertencem ao dia anterior.
+    if (departureSeconds >= 24 * 3600 && nowSec < 6 * 3600) {
+      nowSec += 24 * 3600;
+    }
     return ((departureSeconds - nowSec) / 60).floor();
   }
 }
