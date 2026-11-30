@@ -1,7 +1,5 @@
 name: Build Android APK
 
-# Constrói o APK na nuvem (GitHub Actions) — não precisas de instalar nada no PC.
-# Dispara automaticamente ao enviar código para `main`, ou manualmente no separador Actions.
 on:
   push:
     branches: [main, master]
@@ -18,35 +16,18 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-
-      - name: Gerar scaffolding Android
-        run: flutter create --platforms=android --org=com.example --project-name tcb_live .
-
-      - name: Garantir ID de pacote e assinatura estáveis
-        # O applicationId e a chave de assinatura têm de ser os mesmos em todas
-        # as versões para o Android permitir atualizar sem desinstalar a app.
-        # O debug.keystore do Flutter é idêntico em todas as instalações do SDK.
-        run: |
-          GRADLE=android/app/build.gradle.kts
-          [ -f "$GRADLE" ] || GRADLE=android/app/build.gradle
-          sed -i 's|applicationId "[^"]*"|applicationId "com.example.tcb_live"|' "$GRADLE"
-          grep -n "applicationId" "$GRADLE"
-
-      - name: Adicionar permissões Android
-        run: |
-          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/> <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/> <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/> <application|' android/app/src/main/AndroidManifest.xml
-          sed -i 's|android:label="tcb_live"|android:label="TCB Live"|' android/app/src/main/AndroidManifest.xml
-
-      - name: Remover teste padrão gerado
-        # O widget_test.dart do flutter create referencia MyApp/material_ui
-        # e não compila neste projeto.
-        run: rm -f test/widget_test.dart
+          flutter-version: '3.50.1'
+          cache: true
 
       - name: Resolver dependências
         run: flutter pub get
 
       - name: Analisar código
-        run: flutter analyze || true
+        # material.dart está deprecado no Flutter 3.50 mas continua funcional.
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Testes unitários (sem rede)
+        run: flutter test test/widget_test.dart
 
       - name: Compilar APK (release)
         run: flutter build apk --release
