@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models/gtfs_models.dart';
@@ -186,9 +185,10 @@ class _MapScreenState extends State<MapScreen> {
                 tooltip: 'A minha localização',
                 onPressed: () async {
                   final ok = await app.locateMe();
+                  if (!mounted) return;
                   if (ok && app.currentLocation != null) {
                     _controller.move(app.currentLocation!, 15);
-                  } else if (mounted) {
+                  } else {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Sem acesso à localização (permissão ou GPS).'),
