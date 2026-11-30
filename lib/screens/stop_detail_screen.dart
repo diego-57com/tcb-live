@@ -22,13 +22,27 @@ class StopDetailScreen extends StatefulWidget {
 class _StopDetailScreenState extends State<StopDetailScreen> {
   DateTime _now = DateTime.now();
   Timer? _timer;
+  List<Departure> _carrisDepartures = const [];
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final app = context.read<AppState>();
+    if (app.network == TransitNetwork.carris) {
+      final list = await app.carrisDepartures(widget.stop.id);
+      if (!mounted) return;
+      setState(() {
+        _now = DateTime.now();
+        _carrisDepartures = list;
+      });
+    } else if (mounted) {
       setState(() => _now = DateTime.now());
-    });
+    }
   }
 
   @override
@@ -43,9 +57,11 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
     final feed = app.feed;
     final stop = widget.stop;
 
-    final departures = feed == null
-        ? const <Departure>[]
-        : DepartureEngine.nextDepartures(feed, stop.id, _now);
+    final departures = app.network == TransitNetwork.carris
+        ? _carrisDepartures
+        : (feed == null
+            ? const <Departure>[]
+            : DepartureEngine.nextDepartures(feed, stop.id, _now));
 
     final routes = feed == null ? const <GtfsRoute>[] : feed.routesAtStop(stop.id);
     final fav = app.favorites.contains(stop.id);
@@ -64,9 +80,7 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async {
-          setState(() => _now = DateTime.now());
-        },
+        onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
